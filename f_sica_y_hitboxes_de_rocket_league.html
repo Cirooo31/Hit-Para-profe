@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rocket League Physics Lab | Hitboxes y Vectores de Impacto</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        rlBlue: '#0095ff',
+                        rlBlueDark: '#0056b3',
+                        rlOrange: '#ff6a00',
+                        rlOrangeDark: '#cc4400',
+                        arenaDark: '#090d16',
+                        arenaCard: '#111827',
+                        arenaBorder: '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #f3f4f6;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(0, 149, 255, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 85% 25%, rgba(255, 106, 0, 0.12) 0%, transparent 40%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        .neon-blue {
+            box-shadow: 0 0 20px rgba(0, 149, 255, 0.35), inset 0 0 10px rgba(0, 149, 255, 0.15);
+        }
+
+        .neon-orange {
+            box-shadow: 0 0 20px rgba(255, 106, 0, 0.35), inset 0 0 10px rgba(255, 106, 0, 0.15);
+        }
+
+        .neon-green {
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.5), inset 0 0 12px rgba(16, 185, 129, 0.25);
+        }
+
+        /* Estilo personalizado para sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #0095ff;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px #0095ff;
+            border: 2px solid #ffffff;
+        }
+        input[type=range].orange-slider::-webkit-slider-thumb {
+            background: #ff6a00;
+            box-shadow: 0 0 10px #ff6a00;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1f2937;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-rlBlue selection:text-white">
+
+    <!-- Navbar -->
+    <nav class="sticky top-0 z-50 backdrop-blur-md bg-arenaDark/85 border-b border-gray-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-rlBlue to-rlOrange flex items-center justify-center font-display font-black text-white text-lg shadow-lg">
+                    RL
+                </div>
+                <span class="font-display font-bold text-lg sm:text-xl tracking-wider text-white">
+                    PHYSICS<span class="text-rlBlue">LAB</span>
+                </span>
+            </div>
+            <div class="hidden md:flex items-center gap-6 text-sm font-medium text-gray-300">
+                <a href="#simulador" class="hover:text-rlBlue transition-colors">Simulador 2D</a>
+                <a href="#mecanicas" class="hover:text-rlOrange transition-colors">Vectores & Impacto</a>
+                <a href="#hitboxes" class="hover:text-rlBlue transition-colors">6 Hitboxes</a>
+                <a href="#flip-reset" class="hover:text-emerald-400 transition-colors">Flip Reset</a>
+            </div>
+            <a href="#simulador" class="px-4 py-2 rounded-lg bg-rlBlue hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-lg shadow-blue-500/25">
+                Probar Laboratorio
+            </a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="relative pt-12 pb-16 sm:pt-20 sm:pb-24 px-4 overflow-hidden">
+        <div class="max-w-6xl mx-auto text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-900/90 border border-gray-700 text-xs font-semibold uppercase tracking-widest text-rlBlue mb-6">
+                <span class="w-2 h-2 rounded-full bg-rlOrange animate-ping"></span>
+                Motor Físico Bullet Physics • Unreal Units (UU)
+            </div>
+            <h1 class="font-display font-black text-3xl sm:text-5xl lg:text-6xl tracking-tight text-white leading-tight mb-6">
+                CÓMO MIDE <span class="text-transparent bg-clip-text bg-gradient-to-r from-rlBlue via-cyan-300 to-rlOrange">ROCKET LEAGUE</span> CADA TOQUE A LA PELOTA
+            </h1>
+            <p class="max-w-3xl mx-auto text-gray-300 text-base sm:text-lg leading-relaxed mb-10">
+                Aunque veas un Octane con alerón o un Dominus afilado, el servidor de Psyonix solo calcula colisiones entre <strong>cajas rectangulares invisibles (OBB)</strong> y una <strong>esfera perfecta de 91.25 UU</strong>. Descubre la matemática detrás de los disparos potentes y los <em>Flip Resets</em>.
+            </p>
+            <div class="flex flex-wrap justify-center gap-4">
+                <a href="#simulador" class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-rlBlue to-blue-600 hover:from-blue-500 hover:to-blue-600 text-white font-bold text-sm sm:text-base transition-all shadow-lg shadow-blue-600/30 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Abrir Simulador de Impacto
+                </a>
+                <a href="#hitboxes" class="px-6 py-3.5 rounded-xl bg-gray-800/80 hover:bg-gray-800 border border-gray-700 text-white font-semibold text-sm sm:text-base transition-all">
+                    Ver Medidas Exactas (UU)
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- SECCIÓN 1: SIMULADOR INTERACTIVO EN CANVAS 2D -->
+    <section id="simulador" class="py-12 px-4 max-w-7xl mx-auto">
+        <div class="bg-arenaCard/95 border border-gray-800 rounded-2xl p-5 sm:p-8 shadow-2xl">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-gray-800">
+                <div>
+                    <div class="flex items-center gap-2 text-rlOrange font-display text-xs font-bold uppercase tracking-wider mb-1">
+                        <span>Laboratorio Interactivo en Tiempo Real</span>
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">Simulador de Hitbox, Vectores y Flip Reset</h2>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="setPreset('powerShot')" class="px-3.5 py-2 rounded-lg bg-rlBlue/20 hover:bg-rlBlue/30 border border-rlBlue/50 text-cyan-300 text-xs font-semibold transition">
+                        ⚡ Tiro Potente (Esquina)
+                    </button>
+                    <button onclick="setPreset('flipReset')" class="px-3.5 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-xs font-semibold transition">
+                        🔄 Posición Flip Reset
+                    </button>
+                    <button onclick="setPreset('softTouch')" class="px-3.5 py-2 rounded-lg bg-rlOrange/20 hover:bg-rlOrange/30 border border-rlOrange/50 text-orange-300 text-xs font-semibold transition">
+                        🎈 Control Suave (Techo)
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+                <!-- Canvas Interactivo -->
+                <div class="lg:col-span-8 flex flex-col">
+                    <div id="canvasWrapper" class="relative w-full h-[380px] sm:h-[460px] bg-[#060911] rounded-xl border border-gray-800 overflow-hidden select-none touch-none">
+                        <canvas id="simCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+                        
+                        <!-- Badge superior izquierdo -->
+                        <div class="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
+                            <span class="px-2.5 py-1 rounded-md bg-gray-900/90 border border-gray-700 text-[11px] font-mono text-gray-300">
+                                Radio Pelota: <strong class="text-white">91.25 UU</strong>
+                            </span>
+                            <span id="hitboxBadge" class="px-2.5 py-1 rounded-md bg-rlBlue/20 border border-rlBlue/50 text-[11px] font-mono text-cyan-300">
+                                Octane (118 × 36.16 UU)
+                            </span>
+                        </div>
+
+                        <!-- Indicador Flip Reset -->
+                        <div id="resetStatusBanner" class="absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-gray-900/90 border border-gray-700 text-xs font-display font-bold tracking-wider text-gray-400 transition-all">
+                            FLIP RESET: INACTIVO (0/4 RUEDAS)
+                        </div>
+
+                        <!-- Instrucción flotante -->
+                        <div class="absolute bottom-3 left-3 right-3 flex justify-between items-center text-[11px] text-gray-400 pointer-events-none">
+                            <span>💡 Arrastra el auto con el mouse o dedo para acercarlo a la pelota</span>
+                            <span class="hidden sm:inline font-mono">100 UU ≈ 1 metro</span>
+                        </div>
+                    </div>
+
+                    <!-- Leyenda visual debajo del canvas -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-xs">
+                        <div class="flex items-center gap-2 bg-gray-900/70 px-3 py-2 rounded-lg border border-gray-800">
+                            <span class="w-3 h-3 rounded-sm border-2 border-rlBlue bg-rlBlue/20 inline-block"></span>
+                            <span class="text-gray-300">Hitbox Real (OBB)</span>
+                        </div>
+                        <div class="flex items-center gap-2 bg-gray-900/70 px-3 py-2 rounded-lg border border-gray-800">
+                            <span class="w-3 h-3 rounded-full bg-yellow-400 inline-block"></span>
+                            <span class="text-gray-300">Centro de Masa (CoM)</span>
+                        </div>
+                        <div class="flex items-center gap-2 bg-gray-900/70 px-3 py-2 rounded-lg border border-gray-800">
+                            <span class="w-3 h-0.5 bg-rlOrange inline-block"></span>
+                            <span class="text-gray-300">Vector Impacto (RL)</span>
+                        </div>
+                        <div class="flex items-center gap-2 bg-gray-900/70 px-3 py-2 rounded-lg border border-gray-800">
+                            <span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span>
+                            <span class="text-gray-300">Sensores Ruedas (x4)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel de Control y Telemetría -->
+                <div class="lg:col-span-4 flex flex-col justify-between gap-5 bg-gray-900/70 p-5 rounded-xl border border-gray-800">
+                    <div class="space-y-4">
+                        <!-- Selector de Hitbox -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">1. Seleccionar Hitbox</label>
+                            <div class="grid grid-cols-2 gap-2" id="carSelector">
+                                <button data-car="octane" class="car-btn active px-3 py-2 rounded-lg text-xs font-bold border border-rlBlue bg-rlBlue/25 text-white transition">Octane</button>
+                                <button data-car="dominus" class="car-btn px-3 py-2 rounded-lg text-xs font-bold border border-gray-700 bg-gray-800/60 text-gray-300 hover:border-gray-500 transition">Dominus</button>
+                                <button data-car="merc" class="car-btn px-3 py-2 rounded-lg text-xs font-bold border border-gray-700 bg-gray-800/60 text-gray-300 hover:border-gray-500 transition">Merc</button>
+                                <button data-car="breakout" class="car-btn px-3 py-2 rounded-lg text-xs font-bold border border-gray-700 bg-gray-800/60 text-gray-300 hover:border-gray-500 transition">Breakout</button>
+                            </div>
+                        </div>
+
+                        <!-- Toggle Modelo Visual vs Hitbox -->
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-xs font-medium text-gray-300">Mostrar silueta visual 3D</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="toggleVisualMesh" class="sr-only peer" checked>
+                                <div class="w-10 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rlBlue"></div>
+                            </label>
+                        </div>
+
+                        <!-- Slider Rotación (Pitch) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400 font-medium">Inclinación del Auto (Pitch)</span>
+                                <span id="angleVal" class="font-mono font-bold text-rlBlue">15°</span>
+                            </div>
+                            <input type="range" id="angleSlider" min="-180" max="180" value="15" class="w-full">
+                        </div>
+
+                        <!-- Slider Velocidad del Auto -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400 font-medium">Velocidad del Auto</span>
+                                <span id="speedVal" class="font-mono font-bold text-rlOrange">1400 UU/s (50 km/h)</span>
+                            </div>
+                            <input type="range" id="speedSlider" min="200" max="2300" step="50" value="1400" class="w-full orange-slider">
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-0.5">
+                                <span>Lento</span>
+                                <span>Supersónico (2200 UU/s)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Telemetría Calculada -->
+                    <div class="bg-[#090d16] rounded-xl p-4 border border-gray-800 space-y-2.5">
+                        <div class="text-[11px] font-display font-bold uppercase tracking-wider text-gray-400 border-b border-gray-800 pb-1.5">
+                            Telemetría del Impacto
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-gray-400">Estado de Contacto:</span>
+                            <span id="contactStatus" class="font-mono font-bold text-gray-300">Sin contacto</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-gray-400">Parte del Hitbox:</span>
+                            <span id="hitZone" class="font-mono font-semibold text-cyan-300">—</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-gray-400">Velocidad Pelota Est.:</span>
+                            <span id="ballExitSpeed" class="font-display font-bold text-sm text-rlOrange">0 km/h</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-gray-400">Multiplicador Parte:</span>
+                            <span id="partMultiplier" class="font-mono text-gray-300">1.00x</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN 2: MECÁNICAS EXPLICADAS -->
+    <section id="mecanicas" class="py-14 px-4 max-w-7xl mx-auto">
+        <div class="text-center max-w-3xl mx-auto mb-12">
+            <h2 class="font-display font-bold text-2xl sm:text-4xl text-white mb-4">Las 3 Reglas de Oro de la Física en Rocket League</h2>
+            <p class="text-gray-400 text-sm sm:text-base">
+                Psyonix modificó el motor físico estándar (Bullet) para que el juego se sienta predecible, competitivo y divertido, evitando rebotes aleatorios causados por polígonos complejos.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Card 1 -->
+            <div class="bg-arenaCard border border-gray-800 rounded-2xl p-6 hover:border-rlBlue/60 transition-all">
+                <div class="w-12 h-12 rounded-xl bg-rlBlue/15 border border-rlBlue/40 flex items-center justify-center text-rlBlue font-display font-black text-xl mb-5">
+                    01
+                </div>
+                <h3 class="font-display font-bold text-lg text-white mb-3">La Caja vs. El Modelo Visual</h3>
+                <p class="text-gray-300 text-sm leading-relaxed mb-4">
+                    Cada auto en el juego usa una <strong>Oriented Bounding Box (OBB)</strong>: un prisma rectangular rígido. Los alerones, parachoques curvos y ruedas visibles no tienen colisión propia; son puramente estéticos.
+                </p>
+                <div class="p-3 rounded-lg bg-gray-900/90 border border-gray-800 text-xs text-cyan-300 font-mono">
+                    Dato clave: El alerón trasero del Octane sobresale de la hitbox, ¡la pelota puede atravesarlo visualmente!
+                </div>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="bg-arenaCard border border-gray-800 rounded-2xl p-6 hover:border-rlOrange/60 transition-all">
+                <div class="w-12 h-12 rounded-xl bg-rlOrange/15 border border-rlOrange/40 flex items-center justify-center text-rlOrange font-display font-black text-xl mb-5">
+                    02
+                </div>
+                <h3 class="font-display font-bold text-lg text-white mb-3">El Vector desde el Centro de Masa</h3>
+                <p class="text-gray-300 text-sm leading-relaxed mb-4">
+                    En la física real, golpear con una cara plana empuja la pelota perpendicular a esa cara. En Rocket League, el juego calcula un vector desde el <strong>Centro de Masa (CoM)</strong> del auto hacia el centro de la pelota para dar al jugador mayor control direccional.
+                </p>
+                <div class="p-3 rounded-lg bg-gray-900/90 border border-gray-800 text-xs text-orange-300 font-mono">
+                    Fórmula RL: Dirección = Normalizado(Centro_Pelota - Centro_Masa_Auto) + Impulso_Auto
+                </div>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="bg-arenaCard border border-gray-800 rounded-2xl p-6 hover:border-emerald-500/60 transition-all">
+                <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-display font-black text-xl mb-5">
+                    03
+                </div>
+                <h3 class="font-display font-bold text-lg text-white mb-3">Potencia por Zona de Impacto</h3>
+                <p class="text-gray-300 text-sm leading-relaxed mb-4">
+                    No todas las caras de la caja golpean igual. Las <strong>esquinas frontales y el morro (nose)</strong> transfieren la máxima energía cinética, mientras que el techo y las ruedas absorben parte del impacto para facilitar los <em>dribbles</em>.
+                </p>
+                <div class="p-3 rounded-lg bg-gray-900/90 border border-gray-800 text-xs text-emerald-300 font-mono">
+                    Morro/Esquinas: ~1.0x - 1.15x | Ruedas (panza): ~0.35x (amortiguación)
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN 3: COMPARADOR DE LAS 6 HITBOXES OFICIALES -->
+    <section id="hitboxes" class="py-14 px-4 max-w-7xl mx-auto">
+        <div class="bg-arenaCard border border-gray-800 rounded-2xl p-6 sm:p-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+                <div>
+                    <span class="text-rlBlue font-display text-xs font-bold uppercase tracking-widest">Estandarización Oficial</span>
+                    <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-1">Las 6 Hitboxes de Rocket League (en UU)</h2>
+                </div>
+                <p class="text-xs sm:text-sm text-gray-400 max-w-md">
+                    Todos los coches del juego pertenecen a una de estas 6 familias. Haz clic en una fila para resaltarla en el gráfico comparativo.
+                </p>
+            </div>
+
+            <!-- Gráfico Comparativo Visual a Escala -->
+            <div class="bg-[#060911] border border-gray-800 rounded-xl p-4 sm:p-6 mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-display font-bold text-gray-300 uppercase">Vista Lateral a Escala vs. Pelota (182.5 UU diámetro)</span>
+                    <span id="selectedCompareLabel" class="text-xs font-mono text-rlBlue font-bold">Comparando: Octane</span>
+                </div>
+                <div class="w-full h-44 sm:h-52 relative">
+                    <canvas id="compareCanvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- Tabla Responsiva -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-gray-800 text-[11px] font-display uppercase tracking-wider text-gray-400">
+                            <th class="py-3.5 px-4">Familia Hitbox</th>
+                            <th class="py-3.5 px-4">Largo (UU)</th>
+                            <th class="py-3.5 px-4">Ancho (UU)</th>
+                            <th class="py-3.5 px-4">Alto (UU)</th>
+                            <th class="py-3.5 px-4">Altura Suelo</th>
+                            <th class="py-3.5 px-4">Autos Populares</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hitboxTableBody" class="divide-y divide-gray-800/70 text-xs sm:text-sm">
+                        <!-- Llenado dinámico por JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN 4: EL FLIP RESET EXPLICADO -->
+    <section id="flip-reset" class="py-14 px-4 max-w-7xl mx-auto mb-12">
+        <div class="bg-gradient-to-br from-gray-900 via-[#0d1726] to-gray-900 border border-emerald-500/30 rounded-2xl p-6 sm:p-10 relative overflow-hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-display font-bold">
+                        MECÁNICA AVANZADA
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white">
+                        ¿Cómo detecta el juego un <span class="text-emerald-400">Flip Reset</span>?
+                    </h2>
+                    <p class="text-gray-300 text-sm sm:text-base leading-relaxed">
+                        Normalmente, tras saltar, tienes <strong>1.25 segundos</strong> para usar tu segundo salto (<em>dodge/flip</em>). Sin embargo, si caes al suelo sin saltar (por ejemplo, cayendo desde el techo), conservas tu flip de forma indefinida.
+                    </p>
+                    <p class="text-gray-300 text-sm sm:text-base leading-relaxed">
+                        El código de Rocket League comprueba en cada tick de física (120 Hz) si los <strong>4 raycasts de suspensión de las ruedas</strong> en la parte inferior de la hitbox están haciendo contacto con una superficie válida. ¡El servidor no distingue si esa superficie es el suelo, el techo o la <strong>pelota</strong>!
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <div class="p-3.5 rounded-xl bg-black/40 border border-gray-800">
+                            <div class="text-emerald-400 font-display font-bold text-sm mb-1">4 de 4 Ruedas</div>
+                            <p class="text-xs text-gray-400">Si solo tocan 3 ruedas la curvatura de la esfera, el contador de salto NO se reinicia.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-black/40 border border-gray-800">
+                            <div class="text-cyan-400 font-display font-bold text-sm mb-1">Ventaja de Hitbox</div>
+                            <p class="text-xs text-gray-400">Hitboxes largas y planas como <strong>Dominus</strong> o <strong>Plank</strong> facilitan apoyar las 4 ruedas simultáneamente.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 bg-[#060911] border border-gray-800 rounded-2xl p-6 text-center">
+                    <!-- Diagrama SVG explicativo de Flip Reset -->
+                    <svg viewBox="0 0 320 230" class="w-full max-w-sm mx-auto">
+                        <!-- Pelota -->
+                        <circle cx="160" cy="155" r="65" fill="rgba(255, 106, 0, 0.12)" stroke="#ff6a00" stroke-width="2.5"/>
+                        <circle cx="160" cy="155" r="45" fill="none" stroke="rgba(255, 106, 0, 0.25)" stroke-dasharray="4 4"/>
+                        <text x="160" y="162" text-anchor="middle" fill="#ff6a00" font-family="Orbitron" font-size="11" font-weight="bold">PELOTA (R = 91.25)</text>
+                        
+                        <!-- Hitbox invertida tocando arriba -->
+                        <g transform="translate(160, 74)">
+                            <rect x="-52" y="-16" width="104" height="32" rx="4" fill="rgba(0, 149, 255, 0.2)" stroke="#0095ff" stroke-width="2"/>
+                            <!-- 4 puntos de contacto de ruedas -->
+                            <circle cx="-38" cy="16" r="4.5" fill="#10b981"/>
+                            <circle cx="-16" cy="16" r="4.5" fill="#10b981"/>
+                            <circle cx="16" cy="16" r="4.5" fill="#10b981"/>
+                            <circle cx="38" cy="16" r="4.5" fill="#10b981"/>
+                            <!-- Rayos de detección -->
+                            <line x1="-38" y1="16" x2="-35" y2="27" stroke="#10b981" stroke-width="1.5" stroke-dasharray="2 2"/>
+                            <line x1="-16" y1="16" x2="-15" y2="22" stroke="#10b981" stroke-width="1.5" stroke-dasharray="2 2"/>
+                            <line x1="16" y1="16" x2="15" y2="22" stroke="#10b981" stroke-width="1.5" stroke-dasharray="2 2"/>
+                            <line x1="38" y1="16" x2="35" y2="27" stroke="#10b981" stroke-width="1.5" stroke-dasharray="2 2"/>
+                            <text x="0" y="-3" text-anchor="middle" fill="#ffffff" font-family="Inter" font-size="10" font-weight="bold">HITBOX INVERTIDA</text>
+                        </g>
+                        <text x="160" y="25" text-anchor="middle" fill="#10b981" font-family="Orbitron" font-size="11" font-weight="bold">✓ 4/4 SENSORES ACTIVOS = FLIP INFINITO</text>
+                    </svg>
+                    <button onclick="activateFlipDemoAndScroll()" class="mt-4 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-emerald-600/25">
+                        Probar Flip Reset en el Simulador ↑
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-gray-800 py-8 px-4 text-center text-xs text-gray-500">
+        <p>Rocket League Physics Lab • Datos basados en mediciones comunitarias de Rocket Science (Halfway_Dead) en Unreal Units (UU).</p>
+    </footer>
+
+    <script>
+        // =========================================================================
+        // BASE DE DATOS DE HITBOXES OFICIALES (en Unreal Units - UU)
+        // =========================================================================
+        const HITBOXES = {
+            octane: {
+                name: 'Octane',
+                length: 118.01,
+                width: 84.20,
+                height: 36.16,
+                elevation: 20.75,
+                comOffsetX: -5,
+                comOffsetY: 2,
+                color: '#0095ff',
+                cars: 'Octane, Fennec, Takumi, Road Hog, Scarab'
+            },
+            dominus: {
+                name: 'Dominus',
+                length: 127.93,
+                width: 83.28,
+                height: 31.30,
+                elevation: 15.75,
+                comOffsetX: -6,
+                comOffsetY: 2,
+                color: '#ff6a00',
+                cars: 'Dominus, Peregrine TT, Hotshot, Imperator DT5'
+            },
+            plank: {
+                name: 'Plank',
+                length: 128.82,
+                width: 84.67,
+                height: 29.39,
+                elevation: 12.09,
+                comOffsetX: -6,
+                comOffsetY: 1,
+                color: '#06b6d4',
+                cars: 'Batmobile (2016), Mantis, Paladin, Sentinel'
+            },
+            breakout: {
+                name: 'Breakout',
+                length: 131.49,
+                width: 80.52,
+                height: 30.30,
+                elevation: 12.50,
+                comOffsetX: -7,
+                comOffsetY: 1,
+                color: '#a855f7',
+                cars: 'Breakout, Animus GP, Cyclone, Samurai'
+            },
+            hybrid: {
+                name: 'Hybrid',
+                length: 127.02,
+                width: 82.19,
+                height: 34.16,
+                elevation: 16.50,
+                comOffsetX: -5,
+                comOffsetY: 2,
+                color: '#eab308',
+                cars: 'Venom, Endo, Jäger 619, Nissan Skyline, Tygris'
+            },
+            merc: {
+                name: 'Merc',
+                length: 120.72,
+                width: 76.71,
+                height: 41.66,
+                elevation: 21.50,
+                comOffsetX: -4,
+                comOffsetY: 3,
+                color: '#10b981',
+                cars: 'Merc, Nomad, Battle Bus'
+            }
+        };
+
+        const BALL_RADIUS_UU = 91.25;
+
+        // Estado global del simulador
+        let state = {
+            selectedCar: 'octane',
+            compareCar: 'octane',
+            carX: 0,      // Posición relativa al canvas (se inicializa al cargar)
+            carY: 0,
+            ballX: 0,
+            ballY: 0,
+            angleDeg: 15, // Ángulo en grados
+            speedUU: 1400,
+            showVisualMesh: true,
+            isDragging: false,
+            dragOffsetX: 0,
+            dragOffsetY: 0,
+            scale: 1.35   // Píxeles por Unreal Unit (ajustado responsivamente)
+        };
+
+        const simCanvas = document.getElementById('simCanvas');
+        const simCtx = simCanvas.getContext('2d');
+        const compareCanvas = document.getElementById('compareCanvas');
+        const compareCtx = compareCanvas.getContext('2d');
+
+        // =========================================================================
+        // INICIALIZACIÓN Y DIMENSIONAMIENTO RESPONSIVO
+        // =========================================================================
+        function resizeCanvases() {
+            const wrapper = document.getElementById('canvasWrapper');
+            const rect = wrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            simCanvas.width = rect.width * dpr;
+            simCanvas.height = rect.height * dpr;
+            simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Ajustar escala según ancho de pantalla
+            state.scale = rect.width < 500 ? 0.95 : 1.35;
+
+            // Posicionar pelota a la derecha y auto a la izquierda si es la primera vez
+            if (state.ballX === 0 && state.ballY === 0) {
+                state.ballX = rect.width * 0.65;
+                state.ballY = rect.height * 0.50;
+                state.carX = rect.width * 0.32;
+                state.carY = rect.height * 0.55;
+            } else {
+                // Mantener dentro de los límites al redimensionar
+                state.ballX = Math.min(rect.width - 100, Math.max(100, rect.width * 0.65));
+                state.ballY = rect.height * 0.50;
+                state.carX = Math.min(rect.width - 60, Math.max(60, state.carX));
+                state.carY = Math.min(rect.height - 60, Math.max(60, state.carY));
+            }
+
+            // Canvas comparador
+            const compRect = compareCanvas.parentElement.getBoundingClientRect();
+            compareCanvas.width = compRect.width * dpr;
+            compareCanvas.height = compRect.height * dpr;
+            compareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            drawSimulator();
+            drawComparison();
+        }
+
+        // =========================================================================
+        // CÁLCULOS DE FÍSICA Y COLISIÓN OBB (CAJA ROTADA) VS CÍRCULO (PELOTA)
+        // =========================================================================
+        function calculatePhysics() {
+            const car = HITBOXES[state.selectedCar];
+            const s = state.scale;
+            const halfW = (car.length * s) / 2;
+            const halfH = (car.height * s) / 2;
+            const ballR = BALL_RADIUS_UU * s;
+
+            // Ángulo en radianes (invertido porque en canvas Y positivo es hacia abajo)
+            const rad = (-state.angleDeg * Math.PI) / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+
+            // Transformar centro de la pelota al espacio local del auto
+            const dx = state.ballX - state.carX;
+            const dy = state.ballY - state.carY;
+            const localBallX = dx * cos + dy * sin;
+            const localBallY = -dx * sin + dy * cos;
+
+            // Punto más cercano en la caja local (clamping)
+            const closestLocalX = Math.max(-halfW, Math.min(halfW, localBallX));
+            const closestLocalY = Math.max(-halfH, Math.min(halfH, localBallY));
+
+            // Distancia en espacio local
+            const distLocalX = localBallX - closestLocalX;
+            const distLocalY = localBallY - closestLocalY;
+            const distance = Math.hypot(distLocalX, distLocalY);
+
+            // Convertir punto de contacto más cercano de vuelta a coordenadas mundiales
+            const contactWorldX = state.carX + (closestLocalX * cos - closestLocalY * sin);
+            const contactWorldY = state.carY + (closestLocalX * sin + closestLocalY * cos);
+
+            // Centro de Masa (CoM) en coordenadas mundiales
+            const comWorldX = state.carX + ((car.comOffsetX * s) * cos - (car.comOffsetY * s) * sin);
+            const comWorldY = state.carY + ((car.comOffsetX * s) * sin + (car.comOffsetY * s) * cos);
+
+            // Comprobar los 4 sensores de ruedas en la parte inferior de la hitbox (+halfH en local Y)
+            const wheelPositionsX = [-halfW * 0.72, -halfW * 0.28, halfW * 0.28, halfW * 0.72];
+            let wheelsTouching = 0;
+            const wheelWorldCoords = [];
+
+            wheelPositionsX.forEach(wx => {
+                const wy = halfH + 3; // Justo debajo de la hitbox (suspensión)
+                const worldWX = state.carX + (wx * cos - wy * sin);
+                const worldWY = state.carY + (wx * sin + wy * cos);
+                const distToBall = Math.hypot(worldWX - state.ballX, worldWY - state.ballY);
+                const isTouching = distToBall <= ballR + 8;
+                if (isTouching) wheelsTouching++;
+                wheelWorldCoords.push({ x: worldWX, y: worldWY, touching: isTouching });
+            });
+
+            // Determinar zona de impacto en la hitbox
+            let zoneName = 'Morro (Nose)';
+            let multiplier = 1.05;
+
+            if (Math.abs(closestLocalX) >= halfW - 2 && Math.abs(closestLocalY) >= halfH - 2) {
+                zoneName = 'Esquina (Corner)';
+                multiplier = 1.15;
+            } else if (closestLocalX >= halfW - 2) {
+                zoneName = 'Morro Frontal';
+                multiplier = 1.08;
+            } else if (closestLocalX <= -halfW + 2) {
+                zoneName = 'Parte Trasera';
+                multiplier = 0.85;
+            } else if (closestLocalY <= -halfH + 2) {
+                zoneName = 'Techo (Roof)';
+                multiplier = 0.75;
+            } else if (closestLocalY >= halfH - 2) {
+                zoneName = 'Ruedas / Panza';
+                multiplier = 0.35;
+            }
+
+            // Vector de dirección Rocket League: desde el Centro de Masa hacia el centro de la pelota
+            let vecX = state.ballX - comWorldX;
+            let vecY = state.ballY - comWorldY;
+            const vecLen = Math.hypot(vecX, vecY) || 1;
+            vecX /= vecLen;
+            vecY /= vecLen;
+
+            // Combinar dirección RL con dirección hacia adelante del auto
+            const forwardX = cos;
+            const forwardY = sin;
+            const finalDirX = vecX * 0.75 + forwardX * 0.25;
+            const finalDirY = vecY * 0.75 + forwardY * 0.25;
+            const finalLen = Math.hypot(finalDirX, finalDirY) || 1;
+
+            const isColliding = distance <= ballR;
+            // Convertir UU/s a km/h (100 UU = 1m -> UU/s * 0.036 = km/h)
+            const baseKmh = state.speedUU * 0.036;
+            const exitKmh = Math.min(165, Math.round(baseKmh * multiplier * 1.18));
+
+            return {
+                isColliding,
+                distance,
+                ballR,
+                contactWorldX,
+                contactWorldY,
+                comWorldX,
+                comWorldY,
+                dirX: finalDirX / finalLen,
+                dirY: finalDirY / finalLen,
+                wheelsTouching,
+                wheelWorldCoords,
+                zoneName,
+                multiplier,
+                exitKmh
+            };
+        }
+
+        // =========================================================================
+        // RENDERIZADO DEL SIMULADOR 2D
+        // =========================================================================
+        function drawSimulator() {
+            const rect = simCanvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            const s = state.scale;
+            const car = HITBOXES[state.selectedCar];
+            const phys = calculatePhysics();
+
+            simCtx.clearRect(0, 0, w, h);
+
+            // 1. Cuadrícula de fondo tipo cancha futurista (1 cuadro = 50 UU)
+            const gridStep = 50 * s;
+            simCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+            simCtx.lineWidth = 1;
+            for (let x = 0; x < w; x += gridStep) {
+                simCtx.beginPath();
+                simCtx.moveTo(x, 0);
+                simCtx.lineTo(x, h);
+                simCtx.stroke();
+            }
+            for (let y = 0; y < h; y += gridStep) {
+                simCtx.beginPath();
+                simCtx.moveTo(0, y);
+                simCtx.lineTo(w, y);
+                simCtx.stroke();
+            }
+
+            // 2. Línea de proximidad entre punto más cercano de hitbox y pelota
+            simCtx.save();
+            simCtx.beginPath();
+            simCtx.setLineDash([4, 4]);
+            simCtx.moveTo(phys.contactWorldX, phys.contactWorldY);
+            simCtx.lineTo(state.ballX, state.ballY);
+            simCtx.strokeStyle = phys.isColliding ? '#10b981' : 'rgba(148, 163, 184, 0.45)';
+            simCtx.lineWidth = 1.5;
+            simCtx.stroke();
+            simCtx.restore();
+
+            // 3. Dibujar Pelota (Radio = 91.25 UU)
+            simCtx.save();
+            const ballGrad = simCtx.createRadialGradient(
+                state.ballX - phys.ballR * 0.3,
+                state.ballY - phys.ballR * 0.3,
+                phys.ballR * 0.1,
+                state.ballX,
+                state.ballY,
+                phys.ballR
+            );
+            ballGrad.addColorStop(0, '#374151');
+            ballGrad.addColorStop(0.75, '#111827');
+            ballGrad.addColorStop(1, phys.isColliding ? 'rgba(255, 106, 0, 0.45)' : 'rgba(0, 149, 255, 0.25)');
+
+            simCtx.beginPath();
+            simCtx.arc(state.ballX, state.ballY, phys.ballR, 0, Math.PI * 2);
+            simCtx.fillStyle = ballGrad;
+            simCtx.fill();
+            simCtx.lineWidth = phys.isColliding ? 3 : 2;
+            simCtx.strokeStyle = phys.isColliding ? '#ff6a00' : '#60a5fa';
+            simCtx.stroke();
+
+            // Patrón hexagonal interior decorativo de la pelota
+            simCtx.beginPath();
+            simCtx.arc(state.ballX, state.ballY, phys.ballR * 0.62, 0, Math.PI * 2);
+            simCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            simCtx.lineWidth = 1.5;
+            simCtx.stroke();
+
+            // Centro de la pelota
+            simCtx.beginPath();
+            simCtx.arc(state.ballX, state.ballY, 4, 0, Math.PI * 2);
+            simCtx.fillStyle = '#ff6a00';
+            simCtx.fill();
+            simCtx.restore();
+
+            // 4. Dibujar Auto (Silueta Visual + Hitbox OBB)
+            const halfW = (car.length * s) / 2;
+            const halfH = (car.height * s) / 2;
+            const rad = (-state.angleDeg * Math.PI) / 180;
+
+            simCtx.save();
+            simCtx.translate(state.carX, state.carY);
+            simCtx.rotate(rad);
+
+            // Silueta visual aproximada (para mostrar que NO coincide exactamente con la caja)
+            if (state.showVisualMesh) {
+                simCtx.save();
+                simCtx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+                simCtx.strokeStyle = 'rgba(203, 213, 225, 0.5)';
+                simCtx.lineWidth = 1.5;
+
+                simCtx.beginPath();
+                if (state.selectedCar === 'octane') {
+                    // Forma característica del Octane con alerón que sobresale
+                    simCtx.moveTo(-halfW - 10 * s, -halfH * 0.2); // Alerón sobresaliente
+                    simCtx.lineTo(-halfW - 14 * s, -halfH - 8 * s);
+                    simCtx.lineTo(-halfW + 4 * s, -halfH - 6 * s);
+                    simCtx.lineTo(-halfW + 12 * s, -halfH * 0.85);
+                    simCtx.lineTo(halfW * 0.1, -halfH * 0.95); // Techo alto
+                    simCtx.lineTo(halfW * 0.55, -halfH * 0.35); // Parabrisas
+                    simCtx.lineTo(halfW - 3 * s, -halfH * 0.15); // Morro redondeado
+                    simCtx.lineTo(halfW - 3 * s, halfH * 0.7);
+                    simCtx.lineTo(-halfW + 3 * s, halfH * 0.7);
+                } else if (state.selectedCar === 'dominus') {
+                    // Forma afilada y plana tipo Muscle Car
+                    simCtx.moveTo(-halfW - 4 * s, -halfH * 0.75);
+                    simCtx.lineTo(-halfW + 15 * s, -halfH * 0.9);
+                    simCtx.lineTo(halfW * 0.2, -halfH * 0.85);
+                    simCtx.lineTo(halfW + 3 * s, -halfH * 0.35); // Morro largo
+                    simCtx.lineTo(halfW + 3 * s, halfH * 0.75);
+                    simCtx.lineTo(-halfW, halfH * 0.75);
+                } else if (state.selectedCar === 'merc') {
+                    // Furgoneta alta
+                    simCtx.moveTo(-halfW, -halfH * 0.9);
+                    simCtx.lineTo(halfW * 0.65, -halfH * 0.9);
+                    simCtx.lineTo(halfW * 0.95, -halfH * 0.1);
+                    simCtx.lineTo(halfW * 0.95, halfH * 0.75);
+                    simCtx.lineTo(-halfW, halfH * 0.75);
+                } else {
+                    // Breakout largo y bajo
+                    simCtx.moveTo(-halfW - 5 * s, -halfH * 0.8);
+                    simCtx.lineTo(halfW * 0.1, -halfH * 0.85);
+                    simCtx.lineTo(halfW + 4 * s, -halfH * 0.25);
+                    simCtx.lineTo(halfW + 4 * s, halfH * 0.75);
+                    simCtx.lineTo(-halfW, halfH * 0.75);
+                }
+                simCtx.closePath();
+                simCtx.fill();
+                simCtx.stroke();
+
+                // Ruedas visuales
+                simCtx.fillStyle = '#1e293b';
+                simCtx.strokeStyle = '#64748b';
+                simCtx.beginPath();
+                simCtx.arc(-halfW * 0.62, halfH * 0.85, 11 * s, 0, Math.PI * 2);
+                simCtx.arc(halfW * 0.62, halfH * 0.85, 11 * s, 0, Math.PI * 2);
+                simCtx.fill();
+                simCtx.stroke();
+                simCtx.restore();
+            }
+
+            // Hitbox Rectangular Real (OBB)
+            simCtx.fillStyle = 'rgba(0, 149, 255, 0.16)';
+            simCtx.strokeStyle = '#0095ff';
+            simCtx.lineWidth = 2.5;
+            simCtx.beginPath();
+            simCtx.rect(-halfW, -halfH, halfW * 2, halfH * 2);
+            simCtx.fill();
+            simCtx.stroke();
+
+            // Indicador de frente del auto (morro)
+            simCtx.beginPath();
+            simCtx.moveTo(halfW, -halfH * 0.5);
+            simCtx.lineTo(halfW + 7, 0);
+            simCtx.lineTo(halfW, halfH * 0.5);
+            simCtx.fillStyle = '#0095ff';
+            simCtx.fill();
+
+            simCtx.restore();
+
+            // 5. Dibujar los 4 Sensores de Ruedas (Flip Reset)
+            phys.wheelWorldCoords.forEach(wheel => {
+                simCtx.beginPath();
+                simCtx.arc(wheel.x, wheel.y, wheel.touching ? 5.5 : 3.5, 0, Math.PI * 2);
+                simCtx.fillStyle = wheel.touching ? '#10b981' : '#475569';
+                simCtx.fill();
+                if (wheel.touching) {
+                    simCtx.strokeStyle = '#ffffff';
+                    simCtx.lineWidth = 1.5;
+                    simCtx.stroke();
+                }
+            });
+
+            // 6. Dibujar Centro de Masa (CoM) y Vector de Impacto Rocket League
+            // Línea punteada desde CoM hacia el centro de la pelota
+            simCtx.save();
+            simCtx.beginPath();
+            simCtx.setLineDash([3, 3]);
+            simCtx.moveTo(phys.comWorldX, phys.comWorldY);
+            simCtx.lineTo(state.ballX, state.ballY);
+            simCtx.strokeStyle = 'rgba(250, 204, 21, 0.6)';
+            simCtx.lineWidth = 1.5;
+            simCtx.stroke();
+            simCtx.restore();
+
+            // Punto Centro de Masa
+            simCtx.beginPath();
+            simCtx.arc(phys.comWorldX, phys.comWorldY, 5, 0, Math.PI * 2);
+            simCtx.fillStyle = '#facc15';
+            simCtx.fill();
+            simCtx.strokeStyle = '#000';
+            simCtx.lineWidth = 1;
+            simCtx.stroke();
+
+            // Punto más cercano en la hitbox
+            simCtx.beginPath();
+            simCtx.arc(phys.contactWorldX, phys.contactWorldY, 4.5, 0, Math.PI * 2);
+            simCtx.fillStyle = phys.isColliding ? '#10b981' : '#38bdf8';
+            simCtx.fill();
+
+            // 7. Vector Resultante de Trayectoria de la Pelota
+            const arrowLen = (45 + (state.speedUU / 2300) * 95) * phys.multiplier;
+            const endX = state.ballX + phys.dirX * arrowLen;
+            const endY = state.ballY + phys.dirY * arrowLen;
+
+            drawArrow(
+                simCtx,
+                state.ballX,
+                state.ballY,
+                endX,
+                endY,
+                phys.isColliding ? '#ff6a00' : 'rgba(255, 106, 0, 0.45)',
+                phys.isColliding ? 4 : 2.5
+            );
+
+            // Actualizar UI de telemetría
+            updateTelemetryUI(phys, car);
+        }
+
+        function drawArrow(ctx, fromX, fromY, toX, toY, color, width) {
+            const headlen = 11;
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = width;
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function updateTelemetryUI(phys, car) {
+            document.getElementById('hitboxBadge').textContent = `${car.name} (${car.length} × ${car.height} UU)`;
+            
+            const contactEl = document.getElementById('contactStatus');
+            const zoneEl = document.getElementById('hitZone');
+            const speedEl = document.getElementById('ballExitSpeed');
+            const multEl = document.getElementById('partMultiplier');
+            const resetBanner = document.getElementById('resetStatusBanner');
+
+            if (phys.isColliding) {
+                contactEl.textContent = '¡IMPACTO DETECTADO!';
+                contactEl.className = 'font-mono font-bold text-emerald-400';
+                zoneEl.textContent = phys.zoneName;
+                speedEl.textContent = `${phys.exitKmh} km/h`;
+                multEl.textContent = `${phys.multiplier.toFixed(2)}x`;
+            } else {
+                const distUU = Math.max(0, Math.round((phys.distance - phys.ballR) / state.scale));
+                contactEl.textContent = `A ${distUU} UU de tocar`;
+                contactEl.className = 'font-mono font-semibold text-gray-400';
+                zoneEl.textContent = `Próximo: ${phys.zoneName}`;
+                speedEl.textContent = `~${phys.exitKmh} km/h (est.)`;
+                multEl.textContent = `${phys.multiplier.toFixed(2)}x`;
+            }
+
+            if (phys.wheelsTouching === 4) {
+                resetBanner.textContent = '✓ FLIP RESET ACTIVO (4/4 RUEDAS)';
+                resetBanner.className = 'absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400 text-xs font-display font-bold tracking-wider text-emerald-300 neon-green transition-all';
+            } else {
+                resetBanner.textContent = `FLIP RESET: INACTIVO (${phys.wheelsTouching}/4 RUEDAS)`;
+                resetBanner.className = 'absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-gray-900/90 border border-gray-700 text-xs font-display font-bold tracking-wider text-gray-400 transition-all';
+            }
+        }
+
+        // =========================================================================
+        // INTERACCIÓN MOUSE / TOUCH EN EL CANVAS
+        // =========================================================================
+        function getPointerPos(e) {
+            const rect = simCanvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function onPointerDown(e) {
+            const pos = getPointerPos(e);
+            const distToCar = Math.hypot(pos.x - state.carX, pos.y - state.carY);
+            if (distToCar < 110) {
+                state.isDragging = true;
+                state.dragOffsetX = pos.x - state.carX;
+                state.dragOffsetY = pos.y - state.carY;
+            }
+        }
+
+        function onPointerMove(e) {
+            if (!state.isDragging) return;
+            e.preventDefault();
+            const rect = simCanvas.getBoundingClientRect();
+            const pos = getPointerPos(e);
+            state.carX = Math.max(40, Math.min(rect.width - 40, pos.x - state.dragOffsetX));
+            state.carY = Math.max(40, Math.min(rect.height - 40, pos.y - state.dragOffsetY));
+            drawSimulator();
+        }
+
+        function onPointerUp() {
+            state.isDragging = false;
+        }
+
+        simCanvas.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('mousemove', onPointerMove);
+        window.addEventListener('mouseup', onPointerUp);
+
+        simCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
+        window.addEventListener('touchmove', onPointerMove, { passive: false });
+        window.addEventListener('touchend', onPointerUp);
+
+        // =========================================================================
+        // CONTROLES UI Y PRESETS
+        // =========================================================================
+        document.querySelectorAll('.car-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.car-btn').forEach(b => {
+                    b.classList.remove('active', 'border-rlBlue', 'bg-rlBlue/25', 'text-white');
+                    b.classList.add('border-gray-700', 'bg-gray-800/60', 'text-gray-300');
+                });
+                btn.classList.add('active', 'border-rlBlue', 'bg-rlBlue/25', 'text-white');
+                btn.classList.remove('border-gray-700', 'bg-gray-800/60', 'text-gray-300');
+                
+                state.selectedCar = btn.dataset.car;
+                drawSimulator();
+            });
+        });
+
+        document.getElementById('angleSlider').addEventListener('input', (e) => {
+            state.angleDeg = parseInt(e.target.value, 10);
+            document.getElementById('angleVal').textContent = `${state.angleDeg}°`;
+            drawSimulator();
+        });
+
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+            state.speedUU = parseInt(e.target.value, 10);
+            const kmh = Math.round(state.speedUU * 0.036);
+            document.getElementById('speedVal').textContent = `${state.speedUU} UU/s (${kmh} km/h)`;
+            drawSimulator();
+        });
+
+        document.getElementById('toggleVisualMesh').addEventListener('change', (e) => {
+            state.showVisualMesh = e.target.checked;
+            drawSimulator();
+        });
+
+        function setPreset(type) {
+            const rect = simCanvas.parentElement.getBoundingClientRect();
+            const s = state.scale;
+            const car = HITBOXES[state.selectedCar];
+            const ballR = BALL_RADIUS_UU * s;
+
+            if (type === 'powerShot') {
+                state.angleDeg = 22;
+                state.speedUU = 2200;
+                state.carX = state.ballX - ballR - (car.length * s * 0.48);
+                state.carY = state.ballY + 28 * s;
+            } else if (type === 'flipReset') {
+                // Posicionar invertido (180°) justo encima de la pelota para que toquen las 4 ruedas
+                state.angleDeg = 180;
+                state.speedUU = 950;
+                state.carX = state.ballX;
+                state.carY = state.ballY - ballR - (car.height * s * 0.5) - 2;
+            } else if (type === 'softTouch') {
+                state.angleDeg = 0;
+                state.speedUU = 700;
+                state.carX = state.ballX - 15;
+                state.carY = state.ballY + ballR + (car.height * s * 0.5) - 2;
+            }
+
+            document.getElementById('angleSlider').value = state.angleDeg;
+            document.getElementById('angleVal').textContent = `${state.angleDeg}°`;
+            document.getElementById('speedSlider').value = state.speedUU;
+            document.getElementById('speedVal').textContent = `${state.speedUU} UU/s (${Math.round(state.speedUU * 0.036)} km/h)`;
+
+            drawSimulator();
+        }
+
+        function activateFlipDemoAndScroll() {
+            // Cambiar a Dominus para mostrar un Flip Reset limpio y hacer scroll
+            const domBtn = document.querySelector('[data-car="dominus"]');
+            if (domBtn) domBtn.click();
+            setPreset('flipReset');
+            document.getElementById('simulador').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // =========================================================================
+        // TABLA Y GRÁFICO COMPARATIVO DE LAS 6 HITBOXES
+        // =========================================================================
+        function buildHitboxTable() {
+            const tbody = document.getElementById('hitboxTableBody');
+            tbody.innerHTML = '';
+
+            Object.entries(HITBOXES).forEach(([key, hb]) => {
+                const tr = document.createElement('tr');
+                tr.className = `cursor-pointer transition-colors hover:bg-gray-800/60 ${state.compareCar === key ? 'bg-rlBlue/15' : ''}`;
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 font-display font-bold text-white flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full inline-block" style="background-color: ${hb.color}"></span>
+                        ${hb.name}
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-gray-200">${hb.length.toFixed(2)}</td>
+                    <td class="py-3.5 px-4 font-mono text-gray-200">${hb.width.toFixed(2)}</td>
+                    <td class="py-3.5 px-4 font-mono text-gray-200">${hb.height.toFixed(2)}</td>
+                    <td class="py-3.5 px-4 font-mono text-cyan-300">${hb.elevation.toFixed(2)} UU</td>
+                    <td class="py-3.5 px-4 text-gray-400">${hb.cars}</td>
+                `;
+                tr.addEventListener('click', () => {
+                    state.compareCar = key;
+                    document.getElementById('selectedCompareLabel').textContent = `Comparando: ${hb.name}`;
+                    buildHitboxTable();
+                    drawComparison();
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        function drawComparison() {
+            const rect = compareCanvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            compareCtx.clearRect(0, 0, w, h);
+
+            const scale = w < 500 ? 0.72 : 0.92;
+            const groundY = h - 22;
+
+            // Línea del suelo de la arena
+            compareCtx.beginPath();
+            compareCtx.moveTo(15, groundY);
+            compareCtx.lineTo(w - 15, groundY);
+            compareCtx.strokeStyle = '#334155';
+            compareCtx.lineWidth = 2;
+            compareCtx.stroke();
+
+            // Dibujar pelota apoyada en el suelo a la derecha
+            const ballR = BALL_RADIUS_UU * scale;
+            const ballX = w * 0.72;
+            const ballY = groundY - ballR;
+
+            compareCtx.beginPath();
+            compareCtx.arc(ballX, ballY, ballR, 0, Math.PI * 2);
+            compareCtx.fillStyle = 'rgba(255, 106, 0, 0.12)';
+            compareCtx.strokeStyle = '#ff6a00';
+            compareCtx.lineWidth = 2;
+            compareCtx.fill();
+            compareCtx.stroke();
+
+            compareCtx.fillStyle = '#ff6a00';
+            compareCtx.font = 'bold 11px Orbitron, sans-serif';
+            compareCtx.textAlign = 'center';
+            compareCtx.fillText('PELOTA (182.5 UU)', ballX, ballY + 4);
+
+            // Dibujar todas las hitboxes superpuestas (fantasma) y resaltar la seleccionada
+            const carBaseX = w * 0.28;
+            Object.entries(HITBOXES).forEach(([key, hb]) => {
+                const isSelected = key === state.compareCar;
+                const boxW = hb.length * scale;
+                const boxH = hb.height * scale;
+                const elev = hb.elevation * scale;
+                const boxY = groundY - elev - boxH;
+
+                compareCtx.save();
+                compareCtx.beginPath();
+                compareCtx.rect(carBaseX - boxW / 2, boxY, boxW, boxH);
+                if (isSelected) {
+                    compareCtx.fillStyle = 'rgba(0, 149, 255, 0.28)';
+                    compareCtx.strokeStyle = hb.color;
+                    compareCtx.lineWidth = 2.5;
+                    compareCtx.fill();
+                    compareCtx.stroke();
+
+                    // Cota de elevación sobre el suelo
+                    compareCtx.beginPath();
+                    compareCtx.moveTo(carBaseX + boxW / 2 + 12, groundY);
+                    compareCtx.lineTo(carBaseX + boxW / 2 + 12, groundY - elev);
+                    compareCtx.strokeStyle = '#38bdf8';
+                    compareCtx.lineWidth = 1.5;
+                    compareCtx.stroke();
+
+                    compareCtx.fillStyle = '#e2e8f0';
+                    compareCtx.font = 'bold 11px Inter, sans-serif';
+                    compareCtx.textAlign = 'left';
+                    compareCtx.fillText(`${hb.name}: ${hb.length}L × ${hb.height}H (Suelo: +${hb.elevation} UU)`, carBaseX - boxW / 2, boxY - 8);
+                } else {
+                    compareCtx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+                    compareCtx.lineWidth = 1;
+                    compareCtx.stroke();
+                }
+                compareCtx.restore();
+            });
+        }
+
+        // Inicializar todo al cargar la ventana
+        window.addEventListener('resize', resizeCanvases);
+        window.onload = function () {
+            buildHitboxTable();
+            resizeCanvases();
+        };
+    </script>
+</body>
+</html>
